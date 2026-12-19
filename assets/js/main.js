@@ -311,33 +311,38 @@
   if (html.classList.contains('gated')) {
     document.body.insertAdjacentHTML('beforeend', `
     <div class="gate" role="dialog" aria-modal="true" aria-labelledby="gate-t" data-lenis-prevent>
-      <div class="gate-scan" aria-hidden="true"></div>
-      <div class="gate-in">
-        <div class="gate-logo">${LOGO}<span>Engramyx</span></div>
+      <div class="gate-frame">
+        <header class="gate-bar">
+          <span class="gate-logo">${LOGO}<span>Engramyx</span></span>
+          <span class="mono live">Restricted</span>
+        </header>
         <div class="gate-main">
-          <span class="eyebrow">Restricted &nbsp;·&nbsp; Access by invitation</span>
-          <h1 class="gate-t" id="gate-t">Opens <span class="gl" data-alt="never.">31 · 02 · 2027</span></h1>
+          <span class="eyebrow">Invitation only</span>
+          <h1 class="gate-t" id="gate-t">Opening<br><span class="gate-date"><span class="gl" data-alt="never">31 February</span> 2027</span></h1>
           <div class="gate-cd" aria-live="off">
-            <div><b data-u="d">00</b><span>Days</span></div><i>:</i>
-            <div><b data-u="h">00</b><span>Hours</span></div><i>:</i>
-            <div><b data-u="m">00</b><span>Minutes</span></div><i>:</i>
+            <div><b data-u="d">00</b><span>Days</span></div>
+            <div><b data-u="h">00</b><span>Hours</span></div>
+            <div><b data-u="m">00</b><span>Minutes</span></div>
             <div><b data-u="s">00</b><span>Seconds</span></div>
           </div>
+          <div class="gate-prog"><span class="mono">Preparation</span><i><em id="gate-bar"></em></i><span class="mono tick-num" id="gate-pct">0.0%</span></div>
           <p class="gate-sub" id="gate-sub">Everything you have ever lived is waiting on the other side.</p>
           <form class="gate-form" id="gate-form" novalidate>
-            <label class="field"><span class="lab">Password</span><input type="password" id="gate-in" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="gate-msg"></label>
-            <button class="btn solid" type="submit">Enter<span class="arr"></span></button>
+            <input type="password" id="gate-in" placeholder="Enter password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Password" aria-describedby="gate-msg">
+            <button type="submit" aria-label="Enter"><span class="arr"></span></button>
           </form>
-          <p class="gate-msg mono" id="gate-msg" role="alert"></p>
+          <p class="gate-msg mono" id="gate-msg" role="alert">No password? Then you were not invited.</p>
         </div>
         <div class="gate-lock" id="gate-lock" hidden>
-          <span class="mono live red">Locked</span>
+          <span class="eyebrow red">Access suspended</span>
           <h2>This device has been locked.</h2>
-          <p>Too many incorrect passwords. Access from this device is suspended.</p>
+          <p>Too many incorrect passwords. You may try again when the timer ends.</p>
           <b class="tick-num" id="gate-lock-t">10:00</b>
-          <span class="mono">until you may try again</span>
         </div>
-        <p class="gate-foot mono">© 2027 Engramyx &nbsp;·&nbsp; Zug</p>
+        <footer class="gate-bar">
+          <span class="mono">47.17° N &nbsp; 8.52° E &nbsp;·&nbsp; Zug</span>
+          <span class="mono tick-num" id="gate-clock"></span>
+        </footer>
       </div>
     </div>`);
     const gate = $('.gate'), form = $('#gate-form'), input = $('#gate-in'), msg = $('#gate-msg'), lockBox = $('#gate-lock'), main = $('.gate-main');
@@ -352,8 +357,11 @@
       const v = { d: Math.floor(s / 86400), h: Math.floor(s / 3600) % 24, m: Math.floor(s / 60) % 60, s: s % 60 };
       for (const k in v) { const t = k === 'd' ? String(v[k]).padStart(2, '0') : pad(v[k]); if (units[k].textContent !== t) { units[k].textContent = t; if (!RM) { units[k].classList.remove('tk'); void units[k].offsetWidth; units[k].classList.add('tk'); } } }
       if (!ms) $('#gate-sub').textContent = '31 February does not exist. Neither does the day we open.';
+      const start = new Date(2026, 0, 1), pct = Math.min(100, ((Date.now() - start) / (GATE_TARGET - start)) * 100);
+      $('#gate-bar').style.transform = `scaleX(${(pct / 100).toFixed(4)})`; $('#gate-pct').textContent = pct.toFixed(1) + '%';
+      $('#gate-clock').textContent = new Date().toISOString().slice(11, 19) + ' UTC';
     };
-    paintCd(); setInterval(paintCd, 1000);
+    paintCd(); const cdTimer = setInterval(paintCd, 1000);
     // lockout
     let lockTimer = 0;
     const showLock = (until) => {
@@ -361,7 +369,7 @@
       clearInterval(lockTimer);
       const tick = () => {
         const left = until - Date.now();
-        if (left <= 0) { clearInterval(lockTimer); gateSet('ex_gate_lock', null); gateSet('ex_gate_fails', null); lockBox.hidden = true; main.hidden = false; gate.classList.remove('locked'); msg.textContent = ''; return; }
+        if (left <= 0) { clearInterval(lockTimer); gateSet('ex_gate_lock', null); gateSet('ex_gate_fails', null); lockBox.hidden = true; main.hidden = false; gate.classList.remove('locked'); msg.className = 'gate-msg mono'; msg.textContent = 'No password? Then you were not invited.'; return; }
         $('#gate-lock-t').textContent = `${pad(Math.floor(left / 60000))}:${pad(Math.floor(left / 1000) % 60)}`;
       };
       tick(); lockTimer = setInterval(tick, 1000);
@@ -376,7 +384,7 @@
       setTimeout(() => {
         html.classList.remove('gated'); others().forEach((el) => el.removeAttribute('inert'));
         if (lenis) lenis.start();
-        setTimeout(() => gate.remove(), RM ? 0 : 900);
+        setTimeout(() => { clearInterval(cdTimer); clearInterval(lockTimer); gate.remove(); }, RM ? 0 : 900);
       }, RM ? 0 : 500);
     };
     form.addEventListener('submit', async (e) => {
@@ -480,11 +488,15 @@
     let visits = +localStorage.getItem('ex_visits') || 0;
     if (!sessionStorage.getItem('ex_seen')) { visits++; localStorage.setItem('ex_visits', visits); sessionStorage.setItem('ex_seen', '1'); sessionStorage.setItem('ex_memo', '1'); }
     if (visits > 1 && sessionStorage.getItem('ex_memo') && page !== 'site-4' && page !== 'screening') {
-      sessionStorage.removeItem('ex_memo');
-      document.body.insertAdjacentHTML('beforeend', `<div class="memo" role="status"><b>Welcome back</b>This is visit ${visits}. You remember ${visits - 1} of them.</div>`);
-      const m = $('.memo');
-      setTimeout(() => m.classList.add('show'), 5000);
-      setTimeout(() => m.classList.remove('show'), 13000);
+      const showMemo = () => {
+        if (html.classList.contains('gated')) return setTimeout(showMemo, 1000); // never over the lock screen
+        sessionStorage.removeItem('ex_memo');
+        document.body.insertAdjacentHTML('beforeend', `<div class="memo" role="status"><b>Welcome back</b>This is visit ${visits}. You remember ${visits - 1} of them.</div>`);
+        const m = $('.memo');
+        setTimeout(() => m.classList.add('show'), 5000);
+        setTimeout(() => m.classList.remove('show'), 13000);
+      };
+      showMemo();
     }
   } catch (_) {}
   // typing "remember" anywhere, away from a form field, opens the internal console
@@ -505,7 +517,7 @@
     $('button', f).addEventListener('click', () => { on = false; f.classList.remove('show'); });
     const next = () => {
       if (!on) return;
-      if (!document.hidden && !modal.classList.contains('open')) {
+      if (!document.hidden && !modal.classList.contains('open') && !html.classList.contains('gated')) {
         const e = EVENTS[n > 3 && Math.random() < 0.18 ? 7 + Math.floor(Math.random() * 3) : Math.floor(Math.random() * 7)]; n++;
         txt.innerHTML = `<b>Someone in ${PLACES[Math.floor(Math.random() * PLACES.length)]}</b> ${e[0]}<small>${1 + Math.floor(Math.random() * 50)} seconds ago</small>`;
         f.classList.toggle('red', !!e[1]); f.classList.add('show');
