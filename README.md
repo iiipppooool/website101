@@ -86,3 +86,9 @@ Sponsors play first in the advert player on `/partners` and appear in the footer
 ## SEO
 
 Every public page has a unique title and description, a canonical URL on `https://engramyx.org`, Open Graph and Twitter card tags, and a share image (`assets/og.png`). `sitemap.xml` and `robots.txt` are at the root; `/admin`, `/api` and `/site-4` are excluded. After deploying, add the site in Google Search Console and submit `https://engramyx.org/sitemap.xml`. If the domain changes, search and replace `https://engramyx.org` in the HTML files, `sitemap.xml` and `robots.txt`.
+
+## Access gate
+
+Every page except `/admin` is locked behind a password screen with a countdown to "31 February 2027" (a date that does not exist; the timer actually runs to 3 March 2027). The password is `remember`, not case-sensitive. Four wrong passwords lock that browser out of the site for 10 minutes. Once unlocked, a browser stays unlocked.
+
+The check happens in the browser, so it is a curtain, not a vault: the page content is still in the HTML source. To change the password, replace `GATE_HASH` in `assets/js/main.js` with the output of `printf 'newpassword' | sha256sum`. To remove the gate, delete the one-line `ex_gate` script from the head of each page.

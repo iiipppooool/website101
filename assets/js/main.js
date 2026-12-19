@@ -299,6 +299,106 @@
     q.setAttribute('aria-expanded', open);
   }));
 
+  /* ---------- access gate: the whole site waits behind a code and a countdown ---------- */
+  // The code is checked against this SHA-256 hash, so the code itself is not in the page source.
+  // To change it, replace the hash (printf 'newcode' | sha256sum).
+  const GATE_HASH = '35379d9c009e290d702b72abf3f5f9bdbaa7e00a63fc37b5174fc3825c8095e3';
+  const GATE_TRIES = 4, GATE_LOCK_MS = 10 * 60 * 1000;
+  // 31 February 2027 does not exist; JavaScript quietly rolls it over to 3 March.
+  const GATE_TARGET = new Date(2027, 1, 31, 0, 0, 0);
+  const gateGet = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+  const gateSet = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (_) {} };
+  if (html.classList.contains('gated')) {
+    document.body.insertAdjacentHTML('beforeend', `
+    <div class="gate" role="dialog" aria-modal="true" aria-labelledby="gate-t" data-lenis-prevent>
+      <div class="gate-scan" aria-hidden="true"></div>
+      <div class="gate-in">
+        <div class="gate-logo">${LOGO}<span>Engramyx</span></div>
+        <div class="gate-main">
+          <span class="eyebrow">Restricted &nbsp;·&nbsp; Access by invitation</span>
+          <h1 class="gate-t" id="gate-t">Opens <span class="gl" data-alt="never.">31 · 02 · 2027</span></h1>
+          <div class="gate-cd" aria-live="off">
+            <div><b data-u="d">00</b><span>Days</span></div><i>:</i>
+            <div><b data-u="h">00</b><span>Hours</span></div><i>:</i>
+            <div><b data-u="m">00</b><span>Minutes</span></div><i>:</i>
+            <div><b data-u="s">00</b><span>Seconds</span></div>
+          </div>
+          <p class="gate-sub" id="gate-sub">Everything you have ever lived is waiting on the other side.</p>
+          <form class="gate-form" id="gate-form" novalidate>
+            <label class="field"><span class="lab">Password</span><input type="password" id="gate-in" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="gate-msg"></label>
+            <button class="btn solid" type="submit">Enter<span class="arr"></span></button>
+          </form>
+          <p class="gate-msg mono" id="gate-msg" role="alert"></p>
+        </div>
+        <div class="gate-lock" id="gate-lock" hidden>
+          <span class="mono live red">Locked</span>
+          <h2>This device has been locked.</h2>
+          <p>Too many incorrect passwords. Access from this device is suspended.</p>
+          <b class="tick-num" id="gate-lock-t">10:00</b>
+          <span class="mono">until you may try again</span>
+        </div>
+        <p class="gate-foot mono">© 2027 Engramyx &nbsp;·&nbsp; Zug</p>
+      </div>
+    </div>`);
+    const gate = $('.gate'), form = $('#gate-form'), input = $('#gate-in'), msg = $('#gate-msg'), lockBox = $('#gate-lock'), main = $('.gate-main');
+    const others = () => [...document.body.children].filter((el) => el !== gate && !el.matches('.wipe, #trail, .cur'));
+    others().forEach((el) => el.setAttribute('inert', ''));
+    if (lenis) { lenis.stop(); const start = lenis.start.bind(lenis); lenis.start = () => { if (!html.classList.contains('gated')) start(); }; }
+    // countdown
+    const units = Object.fromEntries($$('[data-u]', gate).map((b) => [b.dataset.u, b]));
+    const pad = (n) => String(n).padStart(2, '0');
+    const paintCd = () => {
+      const ms = Math.max(0, GATE_TARGET - Date.now()), s = Math.floor(ms / 1000);
+      const v = { d: Math.floor(s / 86400), h: Math.floor(s / 3600) % 24, m: Math.floor(s / 60) % 60, s: s % 60 };
+      for (const k in v) { const t = k === 'd' ? String(v[k]).padStart(2, '0') : pad(v[k]); if (units[k].textContent !== t) { units[k].textContent = t; if (!RM) { units[k].classList.remove('tk'); void units[k].offsetWidth; units[k].classList.add('tk'); } } }
+      if (!ms) $('#gate-sub').textContent = '31 February does not exist. Neither does the day we open.';
+    };
+    paintCd(); setInterval(paintCd, 1000);
+    // lockout
+    let lockTimer = 0;
+    const showLock = (until) => {
+      main.hidden = true; lockBox.hidden = false; gate.classList.add('locked');
+      clearInterval(lockTimer);
+      const tick = () => {
+        const left = until - Date.now();
+        if (left <= 0) { clearInterval(lockTimer); gateSet('ex_gate_lock', null); gateSet('ex_gate_fails', null); lockBox.hidden = true; main.hidden = false; gate.classList.remove('locked'); msg.textContent = ''; return; }
+        $('#gate-lock-t').textContent = `${pad(Math.floor(left / 60000))}:${pad(Math.floor(left / 1000) % 60)}`;
+      };
+      tick(); lockTimer = setInterval(tick, 1000);
+    };
+    const lockedUntil = +gateGet('ex_gate_lock') || 0;
+    if (lockedUntil > Date.now()) showLock(lockedUntil);
+    // checking the password
+    const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const open = () => {
+      gateSet('ex_gate', 'open'); gateSet('ex_gate_fails', null);
+      gate.classList.add('opening');
+      setTimeout(() => {
+        html.classList.remove('gated'); others().forEach((el) => el.removeAttribute('inert'));
+        if (lenis) lenis.start();
+        setTimeout(() => gate.remove(), RM ? 0 : 900);
+      }, RM ? 0 : 500);
+    };
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = input.value.trim().toLowerCase();
+      if (!v || form.classList.contains('busy')) return;
+      form.classList.add('busy');
+      let ok = false; try { ok = (await sha(v)) === GATE_HASH; } catch (_) {}
+      await new Promise((r) => setTimeout(r, RM ? 0 : 700));
+      form.classList.remove('busy');
+      if (ok) { msg.className = 'gate-msg mono ok'; msg.textContent = 'Access granted.'; return open(); }
+      const fails = (+gateGet('ex_gate_fails') || 0) + 1; gateSet('ex_gate_fails', fails);
+      input.value = ''; gate.classList.remove('wrong'); void gate.offsetWidth; gate.classList.add('wrong');
+      const left = GATE_TRIES - fails;
+      if (left <= 0) { const until = Date.now() + GATE_LOCK_MS; gateSet('ex_gate_lock', until); return showLock(until); }
+      msg.className = 'gate-msg mono bad';
+      msg.textContent = `Incorrect password. ${left} more attempt${left === 1 ? '' : 's'} and this device will be locked.`;
+      input.focus();
+    });
+    setTimeout(() => { if (!main.hidden) input.focus({ preventScroll: true }); }, RM ? 0 : 1200);
+  }
+
   /* ---------- modal ---------- */
   const modal = $('#waitlist');
   let lastFocus = null;

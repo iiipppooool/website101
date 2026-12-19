@@ -384,3 +384,53 @@ html.is-loading body { overflow: hidden; }
 .spons b { font-family: var(--head); font-weight: 500; font-size: 17px; } .spons small { font-size: 11.5px; color: var(--muted); }
 
 .form-note a { text-decoration: underline; text-underline-offset: 2px; } .form-note a:hover { color: var(--text); }
+
+/* ---------- access gate ---------- */
+html.gated, html.gated body { overflow: hidden !important; height: 100%; }
+html.gated body > *:not(.gate):not(.wipe):not(#trail):not(.cur) { visibility: hidden !important; }
+.gate {
+  position: fixed; inset: 0; z-index: 190; overflow-y: auto; color: #e8eef0;
+  background: radial-gradient(ellipse at 50% 40%, #0d1215 0%, #060809 62%);
+  --text: #e8eef0; --muted: #86939a; --faint: #4d575c; --line: rgba(255,255,255,.09); --line-2: rgba(255,255,255,.16); --cyan-ink: #a5eef8; --bg: #060809;
+  transition: opacity 0.8s var(--ease), clip-path 1s var(--ease-io);
+  clip-path: inset(0 0 0 0);
+}
+.gate::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size: 64px 64px; -webkit-mask-image: radial-gradient(ellipse at 50% 45%, #000 20%, transparent 75%); mask-image: radial-gradient(ellipse at 50% 45%, #000 20%, transparent 75%); pointer-events: none; }
+.gate-scan { position: absolute; left: 0; right: 0; height: 30%; top: -30%; background: linear-gradient(to bottom, transparent, rgba(165, 238, 248, 0.05), transparent); animation: gscan 7s linear infinite; pointer-events: none; }
+@keyframes gscan { to { top: 100%; } }
+.gate.opening { clip-path: inset(0 0 100% 0); }
+.gate-in { position: relative; min-height: 100%; display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center; padding: 34px var(--pad) 30px; }
+.gate-logo { display: inline-flex; align-items: center; gap: 10px; font-family: var(--head); font-weight: 500; font-size: 18px; letter-spacing: -0.03em; }
+.gate-logo svg { width: 20px; height: 20px; color: #a5eef8; }
+.gate-main { display: flex; flex-direction: column; align-items: center; padding: 40px 0; animation: rise 1.2s var(--ease) 0.3s both; }
+.gate-main[hidden], .gate-lock[hidden] { display: none; }
+.gate-t { font-size: clamp(30px, 4.4vw, 56px); letter-spacing: -0.04em; margin: 22px 0 34px; }
+.gate-t .gl { white-space: nowrap; }
+.gate-cd { display: flex; align-items: flex-start; gap: clamp(6px, 1.6vw, 20px); }
+.gate-cd div { display: flex; flex-direction: column; align-items: center; min-width: clamp(62px, 12vw, 150px); }
+.gate-cd b { display: inline-block; font-family: var(--head); font-weight: 500; font-size: clamp(48px, 11vw, 150px); line-height: 0.9; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
+.gate-cd b.tk { animation: gtick 0.5s var(--ease); }
+@keyframes gtick { from { opacity: 0.25; transform: translateY(-14%); filter: blur(3px); } }
+.gate-cd i { font-style: normal; font-family: var(--head); font-size: clamp(36px, 8vw, 110px); line-height: 0.9; color: #4d575c; animation: pulse 2s infinite; }
+.gate-cd span { margin-top: 14px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: #86939a; }
+.gate-sub { margin: 38px 0 30px; color: #86939a; font-size: 15px; max-width: 42ch; }
+.gate-form { display: flex; gap: 10px; align-items: flex-end; width: min(440px, 100%); text-align: left; }
+.gate-form .field { flex: 1; margin: 0; }
+.gate-form input { letter-spacing: 0.2em; }
+.gate-form.busy .btn { color: transparent; }
+.gate-form.busy .btn::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%) 0 0 / 220% 100%; animation: shimmer 1.1s linear infinite; }
+.gate-msg { min-height: 1.6em; margin-top: 18px; font-size: 12px; letter-spacing: 0.04em; max-width: 46ch; }
+.gate-msg.bad { color: var(--red); }
+.gate-msg.ok { color: #a5eef8; }
+.gate.wrong .gate-form { animation: shake 0.45s; }
+.gate.wrong::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: rgba(255, 64, 52, 0.12); animation: gflash 0.6s ease-out forwards; }
+@keyframes gflash { to { opacity: 0; } }
+.gate-lock { display: flex; flex-direction: column; align-items: center; padding: 40px 0; animation: rise 0.9s var(--ease) both; }
+.gate-lock h2 { font-size: clamp(32px, 5vw, 64px); letter-spacing: -0.04em; margin: 20px 0 14px; }
+.gate-lock p { color: #86939a; max-width: 40ch; }
+.gate-lock b { font-family: var(--head); font-weight: 500; font-size: clamp(64px, 14vw, 160px); line-height: 1; letter-spacing: -0.05em; color: var(--red); margin: 34px 0 10px; }
+.gate-lock > .mono:last-child { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: #86939a; }
+.gate.locked { background: radial-gradient(ellipse at 50% 40%, #1a0a09 0%, #060809 62%); }
+.gate.locked .gate-scan { background: linear-gradient(to bottom, transparent, rgba(255, 64, 52, 0.06), transparent); }
+.gate-foot { font-size: 10px; letter-spacing: 0.14em; color: #4d575c; text-transform: uppercase; }
+@media (max-width: 520px) { .gate-form { flex-direction: column; align-items: stretch; } .gate-cd span { font-size: 8.5px; letter-spacing: 0.12em; } }
